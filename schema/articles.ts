@@ -130,8 +130,9 @@ export const schema = z
      *
      * - Absent: not probed yet (or the last probe hit a temporary failure, like a GCS read
      *   error, and will be retried).
-     * - `width` and `height`: IMAGE and VIDEO, in pixels as displayed (swapped when a video
-     *   is rotated by 90 or 270 degrees).
+     * - `width` and `height`: IMAGE and VIDEO, in pixels. A video's are as displayed
+     *   (swapped when it is rotated by 90 or 270 degrees); an image's are as stored, as its
+     *   EXIF orientation is not applied.
      * - `duration`: VIDEO and AUDIO, in integer milliseconds.
      * - `error`: the probe failed for good, so backfills skip the article. Values read
      *   before the failure are kept, e.g. width and height of a video without a duration.
