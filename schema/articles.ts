@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { dateSchema } from '../util/sharedSchema';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 
 export const schema = z
   .object({
@@ -125,6 +125,46 @@ export const schema = z
     /** hash (Perceptual Hash) for identifying two similar file */
     attachmentHash: z.string().optional(),
 
+    /**
+     * Properties of the attachment, read from its file header with mediainfo.js.
+     *
+     * - Absent: not probed yet (or the last probe hit a temporary failure, like a GCS read
+     *   error, and will be retried).
+     * - `width` and `height`: IMAGE and VIDEO, in pixels. A video's are as displayed
+     *   (swapped when it is rotated by 90 or 270 degrees); an image's are as stored, as its
+     *   EXIF orientation is not applied.
+     * - `duration`: VIDEO and AUDIO, in integer milliseconds.
+     * - `error`: the probe failed for good, so backfills skip the article. Values read
+     *   before the failure are kept, e.g. width and height of a video without a duration.
+     */
+    attachmentMetadata: z
+      .object({
+        width: z.number().int().positive().optional(),
+        height: z.number().int().positive().optional(),
+        duration: z.number().int().nonnegative().optional(),
+        error: z
+          .object({
+            code: z.enum([
+              /** mediainfo.js does not recognize the file format */
+              'UNRECOGNIZED_FORMAT',
+              /** No track of the article type, e.g. a VIDEO without a video track */
+              'NO_MEDIA_TRACK',
+              /** IMAGE or VIDEO without width or height */
+              'MISSING_DIMENSIONS',
+              /** VIDEO or AUDIO without duration */
+              'MISSING_DURATION',
+              /** mediainfo.js threw while parsing the file */
+              'PARSE_FAILED',
+            ]),
+            /** Original message, for debugging */
+            message: z.string().optional(),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
+
     status: z.enum(['NORMAL', 'BLOCKED']),
 
     /** transcript contributors */
@@ -246,6 +286,7 @@ export const examples: Article[] = [
     normalArticleReplyCount: 0,
     articleCategories: [],
     articleType: 'VIDEO',
+    attachmentMetadata: { width: 540, height: 960, duration: 55300 },
     replyRequestCount: 1,
     appId: 'RUMORS_LINE_BOT',
     lastRequestedAt: '2023-10-06T02:01:15.487Z',
@@ -311,6 +352,7 @@ export const examples: Article[] = [
       },
     ],
     articleType: 'IMAGE',
+    attachmentMetadata: { width: 1080, height: 1350 },
     replyRequestCount: 1,
     appId: 'RUMORS_LINE_BOT',
     lastRequestedAt: '2023-11-06T04:05:34.469Z',
@@ -473,6 +515,19 @@ export default {
 
     attachmentUrl: { type: 'keyword' },
     attachmentHash: { type: 'keyword' },
+    attachmentMetadata: {
+      properties: {
+        width: { type: 'integer' },
+        height: { type: 'integer' },
+        duration: { type: 'long' },
+        error: {
+          properties: {
+            code: { type: 'keyword' },
+            message: { type: 'keyword', index: false, doc_values: false },
+          },
+        },
+      },
+    },
 
     status: { type: 'keyword' },
 
